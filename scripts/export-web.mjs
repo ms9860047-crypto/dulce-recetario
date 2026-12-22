@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Genera la web estática de producción en `dist/`.
@@ -8,6 +9,12 @@ import { fileURLToPath } from 'node:url';
 // prerrenderizada coincida con la que calcula el navegador al hidratar.
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const adsensePublisherId = process.env.EXPO_PUBLIC_ADSENSE_PUBLISHER_ID;
+
+if (adsensePublisherId && !/^pub-\d{16}$/.test(adsensePublisherId)) {
+  console.error('EXPO_PUBLIC_ADSENSE_PUBLISHER_ID debe tener el formato pub- seguido de 16 dígitos.');
+  process.exit(1);
+}
 
 function localDayKey(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -32,4 +39,12 @@ if (result.error) {
   console.error(result.error);
   process.exit(1);
 }
+
+if (result.status === 0 && adsensePublisherId) {
+  writeFileSync(
+    resolve(projectRoot, 'dist', 'ads.txt'),
+    `google.com, ${adsensePublisherId}, DIRECT, f08c47fec0942fa0\n`
+  );
+}
+
 process.exit(result.status ?? 1);

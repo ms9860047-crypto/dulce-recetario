@@ -58,6 +58,16 @@ npx expo start
 
 En Windows puedes usar el lanzador incluido `iniciar-expo.cmd`, que prepara el `PATH` y arranca Expo. Desde la terminal de Expo pulsa `w` para abrir la versión web, `a` para Android o escanea el código QR con Expo Go.
 
+## Google AdSense
+
+La integración web admite anuncios automáticos y genera `ads.txt` durante la exportación. Para activarla después de que Google apruebe el sitio:
+
+1. En el repositorio `ms9860047-crypto.github.io`, abre **Settings → Secrets and variables → Actions → Variables**.
+2. Crea la variable `ADSENSE_PUBLISHER_ID` con tu ID de editor (`pub-` seguido de 16 dígitos).
+3. Ejecuta el workflow **Build and deploy Dulce Recetario to Pages** desde **Actions**.
+
+El ID de editor es público; no configures contraseñas ni claves privadas en esa variable. Sin el ID, la web se publica normalmente sin cargar AdSense.
+
 Comprobaciones:
 
 ```bash
