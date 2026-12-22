@@ -42,6 +42,7 @@
       ]
     ],
     "experiments": {
+      "baseUrl": "/dulce-recetario",
       "typedRoutes": true,
       "reactCompiler": true
     }
