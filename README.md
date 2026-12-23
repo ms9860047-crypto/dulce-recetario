@@ -108,6 +108,6 @@ La app se publica como sitio estático en GitHub Pages; para generar recetas con
    - `ALLOWED_ORIGINS`: origen del sitio publicado en GitHub Pages, sin ruta ni barra final (por ejemplo `https://ms9860047-crypto.github.io`). Separa con comas los orígenes adicionales que uses, como `http://localhost:8081` para desarrollo web.
    - La API usa `nvidia/nemotron-3-ultra-550b-a55b:free` sin fallback a modelos de pago. OpenRouter limita el nivel gratuito a 50 solicitudes diarias si no se compran créditos.
 4. Despliega el proyecto en Vercel y copia la URL de la API: `https://<tu-proyecto>.vercel.app/api/community-recipes`.
-5. En GitHub abre **Settings → Secrets and variables → Actions → Variables** y crea `RECIPE_API_URL` con esa URL. Vuelve a ejecutar **Build and deploy Dulce Recetario to Pages** para que la web conozca el backend.
+5. En el repositorio `ms9860047-crypto/ms9860047-crypto.github.io`, abre **Settings → Secrets and variables → Actions → Variables** y crea `RECIPE_API_URL` con esa URL. Vuelve a ejecutar **Build and deploy Dulce Recetario to Pages** para que la web conozca el backend.
 
 Para desarrollo local, define `EXPO_PUBLIC_RECIPE_API_URL` con la URL pública de la API. Esta variable solo contiene la dirección pública del endpoint; no pongas claves privadas en variables `EXPO_PUBLIC_*`. La API limita temporalmente las generaciones por dirección IP y usa una variante gratuita fija, sin fallback a modelos de pago.
