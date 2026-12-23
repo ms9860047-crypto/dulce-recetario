@@ -1,4 +1,4 @@
-import { isCategoryId } from '@/constants/categories';
+import { isCategoryId } from '../constants/categories';
 import type { Difficulty, Recipe } from '@/data/types';
 
 const DIFFICULTIES: readonly Difficulty[] = ['Fácil', 'Media', 'Difícil'];
