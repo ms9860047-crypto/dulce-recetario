@@ -47,6 +47,11 @@ export function RecipeGrid({
     return Math.floor((available - GAP * (columns - 1)) / columns);
   }, [width, horizontalPadding, columns]);
 
+  const emptyComponent = useMemo(
+    () => (empty ? () => empty : undefined),
+    [empty],
+  );
+
   return (
     <FlatList
       // Al cambiar el número de columnas hay que remontar la lista para recalcular el layout.
@@ -60,7 +65,7 @@ export function RecipeGrid({
       ItemSeparatorComponent={RowSeparator}
       ListHeaderComponent={header ?? undefined}
       ListFooterComponent={footer ?? undefined}
-      ListEmptyComponent={empty ?? undefined}
+      ListEmptyComponent={emptyComponent}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
