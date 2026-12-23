@@ -33,6 +33,8 @@ jobs:
 
       - name: Build web
         run: npm run export:web
+        env:
+          EXPO_PUBLIC_RECIPE_API_URL: ${{ vars.RECIPE_API_URL }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

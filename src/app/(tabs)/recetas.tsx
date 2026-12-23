@@ -2,7 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import type { Metadata } from 'expo-router/server';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { FilterChip } from '@/components/filter-chip';
@@ -11,6 +19,8 @@ import { SearchBar } from '@/components/search-bar';
 import { CATEGORIES, isCategoryId } from '@/constants/categories';
 import type { CategoryId } from '@/constants/categories';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useCommunityRecipes } from '@/context/community-recipes';
+import type { Recipe } from '@/data/types';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { ALL_RECIPES, countActiveFilters, filterRecipes } from '@/utils/recipes';
 
@@ -85,21 +95,40 @@ interface RecetasContentProps {
 
 function RecetasContent({ initialQuery, initialCategory, initialQuick }: RecetasContentProps) {
   const insets = useScreenInsets(true);
+  const {
+    recipes: communityRecipes,
+    error: communityError,
+    generateAndPublish,
+  } = useCommunityRecipes();
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<CategoryId | null>(initialCategory);
   const [quickFilters, setQuickFilters] =
     useState<Record<QuickFilter, boolean>>(initialQuick);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [newlyGenerated, setNewlyGenerated] = useState<Recipe | null>(null);
+  const allRecipes = useMemo(
+    () => [...communityRecipes, ...ALL_RECIPES],
+    [communityRecipes],
+  );
 
   const filtered = useMemo(
     () =>
-      filterRecipes(ALL_RECIPES, query, {
+      filterRecipes(allRecipes, query, {
         category,
         quick: quickFilters.rapidas,
         noOven: quickFilters['sin-horno'],
         vegan: quickFilters.veganas,
         glutenFree: quickFilters['sin-gluten'],
       }),
-    [query, category, quickFilters],
+    [allRecipes, query, category, quickFilters],
+  );
+  const visibleRecipes = useMemo(
+    () =>
+      newlyGenerated
+        ? [newlyGenerated, ...filtered.filter((recipe) => recipe.id !== newlyGenerated.id)]
+        : filtered,
+    [filtered, newlyGenerated],
   );
 
   const activeCount =
@@ -113,18 +142,39 @@ function RecetasContent({ initialQuery, initialCategory, initialQuick }: Recetas
 
   const toggleQuick = (id: QuickFilter) => {
     setQuickFilters((prev) => ({ ...prev, [id]: !prev[id] }));
+    setNewlyGenerated(null);
   };
 
   const clearAll = () => {
     setQuery('');
     setCategory(null);
     setQuickFilters(INITIAL_QUICK);
+    setNewlyGenerated(null);
+  };
+
+  const handleGenerate = async () => {
+    const request = query.trim();
+    if (request.length < 2 || isGenerating) return;
+    setIsGenerating(true);
+    setGenerationError(null);
+    try {
+      const recipe = await generateAndPublish(request);
+      setNewlyGenerated(recipe);
+      setCategory(null);
+      setQuickFilters(INITIAL_QUICK);
+    } catch (error) {
+      setGenerationError(
+        error instanceof Error ? error.message : 'No se pudo crear la receta.',
+      );
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const chips = (
     <>
       <FilterChip
-        label={`Todas (${ALL_RECIPES.length})`}
+        label={`Todas (${allRecipes.length})`}
         selected={category === null}
         onPress={() => setCategory(null)}
         testID="chip-todas"
@@ -135,7 +185,10 @@ function RecetasContent({ initialQuery, initialCategory, initialQuick }: Recetas
           emoji={cat.emoji}
           label={cat.shortName}
           selected={category === cat.id}
-          onPress={() => setCategory(category === cat.id ? null : cat.id)}
+          onPress={() => {
+            setCategory(category === cat.id ? null : cat.id);
+            setNewlyGenerated(null);
+          }}
           testID={`chip-${cat.id}`}
         />
       ))}
@@ -148,13 +201,17 @@ function RecetasContent({ initialQuery, initialCategory, initialQuick }: Recetas
         <Text style={styles.eyebrow}>EL RECETARIO COMPLETO</Text>
         <Text style={styles.title}>Recetas</Text>
         <Text style={styles.subtitle}>
-          {ALL_RECIPES.length} postres ordenados por categorías, antojos y tiempo disponible.
+          {allRecipes.length} postres ordenados por categorías, antojos y tiempo disponible.
         </Text>
       </View>
 
       <SearchBar
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(value) => {
+          setQuery(value);
+          setNewlyGenerated(null);
+          setGenerationError(null);
+        }}
         placeholder="Busca por nombre, ingrediente o etiqueta..."
         testID="recetas-search"
       />
@@ -192,8 +249,8 @@ function RecetasContent({ initialQuery, initialCategory, initialQuick }: Recetas
 
       <View style={styles.resultRow}>
         <Text style={styles.resultText} testID="result-count">
-          <Text style={styles.resultStrong}>{filtered.length}</Text>{' '}
-          {filtered.length === 1 ? 'receta encontrada' : 'recetas encontradas'}
+          <Text style={styles.resultStrong}>{visibleRecipes.length}</Text>{' '}
+          {visibleRecipes.length === 1 ? 'receta encontrada' : 'recetas encontradas'}
         </Text>
         {activeCount > 0 && (
           <Pressable
@@ -213,17 +270,61 @@ function RecetasContent({ initialQuery, initialCategory, initialQuick }: Recetas
   return (
     <RecipeGrid
       testID="grid-recetas"
-      recipes={filtered}
+      recipes={visibleRecipes}
       header={header}
       empty={
-        <EmptyState
-          emoji="🔍"
-          title="No hay recetas con esos filtros"
-          message="Prueba con otra palabra, elige una categoría distinta o quita algún filtro para ver más opciones."
-          actionLabel="Limpiar filtros"
-          onAction={clearAll}
-          style={styles.empty}
-        />
+        query.trim() ? (
+          <View style={styles.empty}>
+            <EmptyState
+              emoji="🤖"
+              title="Todavía no tenemos esa receta"
+              message="Pídele al asistente que cree una receta de postre y la publique para toda la comunidad."
+            />
+            {generationError || communityError ? (
+              <Text style={styles.errorText}>{generationError ?? communityError}</Text>
+            ) : null}
+            <Pressable
+              onPress={handleGenerate}
+              disabled={isGenerating || query.trim().length < 2}
+              accessibilityRole="button"
+              accessibilityLabel="Crear y publicar receta con inteligencia artificial"
+              testID="generate-recipe"
+              style={({ pressed }) => [
+                styles.generateButton,
+                (pressed || isGenerating || query.trim().length < 2) &&
+                  styles.generateButtonPressed,
+              ]}>
+              {isGenerating ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Ionicons name="sparkles" size={18} color={Colors.white} />
+              )}
+              <Text style={styles.generateButtonText}>
+                {isGenerating ? 'Creando y publicando...' : 'Crear y publicar receta'}
+              </Text>
+            </Pressable>
+            <Text style={styles.publishHint}>
+              Se publicará para todos. Comprueba ingredientes y posibles alérgenos antes de cocinar.
+            </Text>
+            {activeCount > 0 ? (
+              <Pressable
+                onPress={clearAll}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}>
+                <Text style={styles.clearText}>Limpiar búsqueda y filtros</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : (
+          <EmptyState
+            emoji="🔍"
+            title="No hay recetas con esos filtros"
+            message="Prueba con otra palabra, elige una categoría distinta o quita algún filtro para ver más opciones."
+            actionLabel="Limpiar filtros"
+            onAction={clearAll}
+            style={styles.empty}
+          />
+        )
       }
     />
   );
@@ -314,5 +415,38 @@ const styles = StyleSheet.create({
   },
   empty: {
     marginTop: Spacing.four,
+  },
+  generateButton: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    marginTop: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primary,
+  },
+  generateButtonPressed: {
+    opacity: 0.75,
+  },
+  generateButtonText: {
+    color: Colors.white,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  publishHint: {
+    marginTop: 10,
+    textAlign: 'center',
+    fontSize: 12.5,
+    color: Colors.textMuted,
+  },
+  errorText: {
+    marginTop: 12,
+    textAlign: 'center',
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: Colors.danger,
   },
 });

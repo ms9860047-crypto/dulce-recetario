@@ -11,6 +11,8 @@ export type RecipeTag = 'Sin horno' | 'Vegano' | 'Sin gluten' | (string & {});
 export interface Recipe {
   /** Identificador único en formato slug. */
   id: string;
+  /** Marca recetas publicadas por la comunidad para usar la ruta estática compartida. */
+  origin?: 'community';
   name: string;
   category: CategoryId;
   emoji: string;

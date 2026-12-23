@@ -20,6 +20,7 @@ import { FavoriteButton } from '@/components/favorite-button';
 import { RecipeCarousel } from '@/components/recipe-carousel';
 import { getCategory } from '@/constants/categories';
 import { Colors, Fonts, Radius, Shadows } from '@/constants/theme';
+import { useCommunityRecipes } from '@/context/community-recipes';
 import type { Recipe } from '@/data/types';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { parseLeadingQuantity, scaleIngredient, SCALE_FACTORS } from '@/utils/ingredients';
@@ -151,7 +152,7 @@ function StatCard({ icon, label, value }: StatCardProps) {
  * (necesario para el renderizado estático de la ruta dinámica [id]).
  */
 export async function generateStaticParams(): Promise<Record<string, string>[]> {
-  return ALL_RECIPES.map((recipe) => ({ id: recipe.id }));
+  return [...ALL_RECIPES.map((recipe) => ({ id: recipe.id })), { id: 'receta-compartida' }];
 }
 
 /** Título y descripción propios de cada receta en el HTML estático. */
@@ -162,9 +163,14 @@ export const generateMetadata: GenerateMetadataFunction = (_request, params) => 
 
   if (!recipe) {
     return {
-      title: 'Receta no encontrada · Dulce Recetario',
+      title:
+        id === 'receta-compartida'
+          ? 'Receta compartida · Dulce Recetario'
+          : 'Receta no encontrada · Dulce Recetario',
       description:
-        'No encontramos esa receta. Explora las 143 recetas de postres caseros de Dulce Recetario.',
+        id === 'receta-compartida'
+          ? 'Una receta publicada por la comunidad de Dulce Recetario.'
+          : 'No encontramos esa receta. Explora las 143 recetas de postres caseros de Dulce Recetario.',
     };
   }
 
@@ -185,10 +191,23 @@ export const generateMetadata: GenerateMetadataFunction = (_request, params) => 
 };
 
 export default function RecetaScreen() {
-  const params = useLocalSearchParams<{ id?: string }>();
-  const recipe = getRecipeById(firstParam(params.id));
+  const params = useLocalSearchParams<{ id?: string; recipeId?: string }>();
+  const { recipes, isLoading } = useCommunityRecipes();
+  const id = firstParam(params.id);
+  const recipeId = firstParam(params.recipeId);
+  const recipe =
+    id === 'receta-compartida'
+      ? recipes.find((item) => item.id === recipeId)
+      : getRecipeById(id);
 
   if (!recipe) {
+    if (id === 'receta-compartida' && isLoading) {
+      return (
+        <View style={styles.notFoundBody}>
+          <Text style={styles.notFoundMessage}>Cargando receta compartida...</Text>
+        </View>
+      );
+    }
     return <RecetaNoEncontrada />;
   }
 
@@ -1096,5 +1115,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  notFoundMessage: {
+    fontSize: 15,
+    color: Colors.textSecondary,
   },
 });

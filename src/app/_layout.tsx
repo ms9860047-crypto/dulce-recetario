@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { Colors } from '@/constants/theme';
+import { CommunityRecipesProvider } from '@/context/community-recipes';
 import { FavoritesProvider } from '@/context/favorites';
 
 // Mantenemos la pantalla de bienvenida hasta que la app está lista.
@@ -36,19 +37,21 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <FavoritesProvider>
-      <ThemeProvider value={DulceTheme}>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Colors.background },
-          }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="receta/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-      </ThemeProvider>
-    </FavoritesProvider>
+    <CommunityRecipesProvider>
+      <FavoritesProvider>
+        <ThemeProvider value={DulceTheme}>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: Colors.background },
+            }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="receta/[id]" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="+not-found" />
+          </Stack>
+        </ThemeProvider>
+      </FavoritesProvider>
+    </CommunityRecipesProvider>
   );
 }

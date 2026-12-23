@@ -13,6 +13,7 @@ import { BUILD_DAY_KEY } from '@/constants/build-day';
 import { CATEGORIES } from '@/constants/categories';
 import type { CategoryId } from '@/constants/categories';
 import { Colors, Fonts, MaxContentWidth, Radius, Shadows } from '@/constants/theme';
+import { useCommunityRecipes } from '@/context/community-recipes';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import {
   ALL_RECIPES,
@@ -65,6 +66,7 @@ const getServerDayKey = () => BUILD_DAY_KEY;
 
 export default function HomeScreen() {
   const insets = useScreenInsets(true);
+  const { recipes: communityRecipes } = useCommunityRecipes();
   const [query, setQuery] = useState('');
   const dayKey = useSyncExternalStore(subscribeDay, getClientDayKey, getServerDayKey);
   const featured = useMemo(() => getRecipeOfTheDayForDay(dayKey), [dayKey]);
@@ -98,7 +100,10 @@ export default function HomeScreen() {
     <CategoryCard
       key={category.id}
       category={category}
-      count={CATEGORY_COUNTS[category.id]}
+      count={
+        CATEGORY_COUNTS[category.id] +
+        communityRecipes.filter((recipe) => recipe.category === category.id).length
+      }
       onPress={() => openCategory(category.id)}
     />
   ));
@@ -123,7 +128,8 @@ export default function HomeScreen() {
         <Text style={styles.eyebrow}>TU RECETARIO DE POSTRES</Text>
         <Text style={styles.brand}>Dulce Recetario</Text>
         <Text style={styles.tagline}>
-          {ALL_RECIPES.length} recetas caseras para endulzar desayunos, meriendas y celebraciones.
+          {ALL_RECIPES.length + communityRecipes.length} recetas caseras para endulzar desayunos,
+          meriendas y celebraciones.
         </Text>
       </View>
 
@@ -193,6 +199,17 @@ export default function HomeScreen() {
           </ScrollView>
         )}
       </View>
+
+      {communityRecipes.length > 0 ? (
+        <RecipeCarousel
+          testID="carousel-comunidad"
+          title="Recetas de la comunidad"
+          subtitle={`${communityRecipes.length} recetas creadas con ayuda de IA y compartidas por todos`}
+          recipes={communityRecipes.slice(0, 10)}
+          actionLabel="Ver todas"
+          onAction={() => router.push('/recetas')}
+        />
+      ) : null}
 
       {/* Carruseles de recetas */}
       <RecipeCarousel

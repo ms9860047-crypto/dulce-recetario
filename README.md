@@ -32,6 +32,8 @@ Cada receta incluye descripción, tiempos (preparación, cocción y reposo), por
 - **Favoritos**: guarda tus recetas con el corazón; se conservan entre sesiones con `AsyncStorage`. Puedes vaciarlos con confirmación.
 - **Ficha de receta**: ingredientes con casillas para ir tachando, **ajuste de porciones** (×½, ×1, ×2, ×3, ×4) que escala cantidades y concuerda singular/plural, pasos numerados, consejo, recetas relacionadas y botón de compartir (hoja nativa en móvil; copia al portapapeles en web).
 
+Las búsquedas sin resultados también permiten pedir una receta nueva a la IA. La receta se publica para todos y aparece en el inicio, el recetario, las categorías y favoritos.
+
 ## Estructura
 
 ```
@@ -79,3 +81,33 @@ npx expo-doctor
 ## Añadir recetas
 
 Cada categoría vive en `src/data/recipes/<categoria>.ts` y exporta un array de `Recipe` (ver `src/data/types.ts`). Las recetas se agrupan automáticamente en `src/utils/recipes.ts`. Las líneas de ingrediente que empiezan por cantidad (por ejemplo `"1 1/2 tazas de harina"`) se escalan solas; las que terminan en `:` se muestran como subtítulos.
+
+## Activar las recetas de la comunidad
+
+La app se publica como sitio estático en GitHub Pages; para generar recetas con IA y compartirlas entre visitantes necesita la API de Vercel y una base de datos de Supabase. La clave de Gemini y la clave `service_role` de Supabase solo se configuran como secretos del servidor en Vercel, nunca en la app.
+
+1. Crea un proyecto de Supabase y ejecuta este SQL en el editor:
+
+   ```sql
+   create table public.community_recipes (
+     id text primary key,
+     recipe jsonb not null,
+     created_at timestamptz not null default now()
+   );
+
+   alter table public.community_recipes enable row level security;
+   grant select, insert on table public.community_recipes to service_role;
+   ```
+
+   No crees políticas para `anon` ni expongas la clave `service_role` en el cliente.
+2. Importa este repositorio en Vercel. `vercel.json` configura la exportación web estática y las funciones de `api/`.
+3. En las variables de entorno de Vercel configura:
+   - `GEMINI_API_KEY`: clave de Gemini.
+   - `SUPABASE_URL`: URL del proyecto Supabase.
+   - `SUPABASE_SECRET_KEY`: clave secreta `sb_secret_...` del proyecto.
+   - `ALLOWED_ORIGINS`: origen del sitio publicado en GitHub Pages, sin ruta ni barra final (por ejemplo `https://ms9860047-crypto.github.io`). Separa con comas los orígenes adicionales que uses, como `http://localhost:8081` para desarrollo web.
+   - Opcional: `GEMINI_MODEL` para elegir otro modelo disponible. El valor predeterminado es `gemini-3.5-flash-lite`, disponible en el nivel gratuito de Gemini.
+4. Despliega el proyecto en Vercel y copia la URL de la API: `https://<tu-proyecto>.vercel.app/api/community-recipes`.
+5. En GitHub abre **Settings → Secrets and variables → Actions → Variables** y crea `RECIPE_API_URL` con esa URL. Vuelve a ejecutar **Build and deploy Dulce Recetario to Pages** para que la web conozca el backend.
+
+Para desarrollo local, define `EXPO_PUBLIC_RECIPE_API_URL` con la URL pública de la API. Esta variable solo contiene la dirección pública del endpoint; no pongas claves privadas en variables `EXPO_PUBLIC_*`. La API limita temporalmente las generaciones por dirección IP, pero al ser una función pública se recomienda vigilar el uso y el gasto de Gemini en producción.

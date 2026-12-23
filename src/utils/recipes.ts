@@ -170,7 +170,19 @@ export function filterRecipes(
 
     if (terms.length === 0) return true;
 
-    const haystack = SEARCH_INDEX.get(recipe.id) ?? '';
+    const category = getCategory(recipe.category);
+    const haystack =
+      SEARCH_INDEX.get(recipe.id) ??
+      normalizeText(
+        [
+          recipe.name,
+          recipe.description,
+          category.name,
+          category.shortName,
+          ...(recipe.tags ?? []),
+          ...recipe.ingredients,
+        ].join(' '),
+      );
     return terms.every((term) => haystack.includes(term));
   });
 }

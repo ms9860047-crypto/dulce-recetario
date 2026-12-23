@@ -37,6 +37,13 @@ export function RecipeCard({
   const minutes = totalTime(recipe);
 
   const goToDetail = () => {
+    if (recipe.origin === 'community') {
+      router.push({
+        pathname: '/receta/[id]',
+        params: { id: 'receta-compartida', recipeId: recipe.id },
+      });
+      return;
+    }
     router.push({ pathname: '/receta/[id]', params: { id: recipe.id } });
   };
 

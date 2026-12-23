@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyState } from '@/components/empty-state';
 import { RecipeGrid } from '@/components/recipe-grid';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useCommunityRecipes } from '@/context/community-recipes';
 import { useFavorites } from '@/context/favorites';
 import type { Recipe } from '@/data/types';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
@@ -22,6 +23,7 @@ export function generateMetadata(): Metadata {
 export default function FavoritosScreen() {
   const insets = useScreenInsets(true);
   const { favorites, isReady, clearFavorites } = useFavorites();
+  const { recipes: communityRecipes } = useCommunityRecipes();
   // Guardamos la "foto" de los favoritos para la que se pidió confirmación: si la
   // lista cambia (se añade o se quita una receta), la confirmación se cancela sola.
   const favoritesKey = favorites.join('|');
@@ -31,9 +33,9 @@ export default function FavoritosScreen() {
   const recipes = useMemo(
     () =>
       favorites
-        .map((id) => getRecipeById(id))
+        .map((id) => getRecipeById(id) ?? communityRecipes.find((recipe) => recipe.id === id))
         .filter((recipe): recipe is Recipe => Boolean(recipe)),
-    [favorites],
+    [favorites, communityRecipes],
   );
 
   const handleClear = () => {
